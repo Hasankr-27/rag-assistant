@@ -66,7 +66,7 @@ def dokumani_hazirla(dosya_yolu: str) -> list[dict]:
     sonuc = []
     for sayfa in pdf_oku(dosya_yolu):
         for j, parca in enumerate(metni_parcala(sayfa["metin"])):
-            if len(parca) < 50:  # çok kısa parçaları atla
+            if len(parca) < 50:   # çok kısa parçaları atla
                 continue
             sonuc.append({
                 "id": f"{dosya_adi}-s{sayfa['sayfa']}-p{j}",
