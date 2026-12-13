@@ -7,7 +7,7 @@ Bu adımda:
   3. Bir soruyu da vektöre çevirip ona anlamca en yakın parçaları buluyoruz
 
 Kullanım:
-  python adim2_arama.py yukle pdfler/notlar.pdf
+  python adim2_arama.py yukle pdfler/notlar.pdf   (eskilerin üstüne ekler)
   python adim2_arama.py ara "unsafe kod nedir"
 """
 
@@ -33,26 +33,68 @@ def vektore_cevir(metinler: list[str]) -> np.ndarray:
     return np.array(cevap["embeddings"], dtype=np.float32)
 
 
-def yukle(pdf_yolu: str) -> None:
-    """PDF'i parçalar, parçaları vektöre çevirir ve diske kaydeder."""
-    parcalar = dokumani_hazirla(pdf_yolu)
-    print(f"{len(parcalar)} parça bulundu, vektöre çevriliyor...")
+def kayitli_veriyi_oku() -> tuple[np.ndarray | None, list[dict]]:
+    """Diskteki vektörleri ve parçaları okur. Henüz hiç kayıt yoksa (None, []) döner."""
+    if not VEKTOR_DOSYASI.exists():
+        return None, []
+    return np.load(VEKTOR_DOSYASI), json.loads(PARCA_DOSYASI.read_text(encoding="utf-8"))
 
-    gruplar = []
-    for i in range(0, len(parcalar), GRUP_BOYU):
-        grup = parcalar[i:i + GRUP_BOYU]
-        gruplar.append(vektore_cevir([p["metin"] for p in grup]))
-        print(f"  {min(i + GRUP_BOYU, len(parcalar))}/{len(parcalar)}")
 
-    vektorler = np.vstack(gruplar)  # tüm grupları tek bir tabloda birleştir
-
+def kaydet(vektorler: np.ndarray | None, parcalar: list[dict]) -> None:
+    """Vektörleri ve parçaları diske yazar. Hiç parça kalmadıysa dosyaları siler."""
+    if not parcalar:
+        VEKTOR_DOSYASI.unlink(missing_ok=True)
+        PARCA_DOSYASI.unlink(missing_ok=True)
+        return
     VERI_KLASORU.mkdir(exist_ok=True)
     np.save(VEKTOR_DOSYASI, vektorler)
-    PARCA_DOSYASI.write_text(
-        json.dumps(parcalar, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    PARCA_DOSYASI.write_text(json.dumps(parcalar, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def dosyayi_cikar(dosya_adi: str) -> None:
+    """Bir PDF'e ait bütün parçaları ve vektörleri veritabanından çıkarır."""
+    vektorler, parcalar = kayitli_veriyi_oku()
+    kalanlar = [i for i, p in enumerate(parcalar) if p["dosya"] != dosya_adi]
+    kaydet(vektorler[kalanlar] if kalanlar else None, [parcalar[i] for i in kalanlar])
+
+
+def kayitli_dosyalar() -> dict[str, int]:
+    """Veritabanındaki her PDF'in adını ve kaç parçası olduğunu döner."""
+    _, parcalar = kayitli_veriyi_oku()
+    sayilar: dict[str, int] = {}
+    for p in parcalar:
+        sayilar[p["dosya"]] = sayilar.get(p["dosya"], 0) + 1
+    return sayilar
+
+
+def yukle(pdf_yolu: str) -> None:
+    """
+    PDF'i parçalar, vektöre çevirir ve veritabanına EKLER.
+    Önceden yüklenmiş diğer PDF'ler korunur. Aynı isimli PDF zaten varsa
+    eski hali çıkarılıp yenisi konur (aynı notları iki kez yüklemek tekrar oluşturmasın diye).
+    """
+    yeni_parcalar = dokumani_hazirla(pdf_yolu)
+    print(f"{len(yeni_parcalar)} parça bulundu, vektöre çevriliyor...")
+
+    gruplar = []
+    for i in range(0, len(yeni_parcalar), GRUP_BOYU):
+        grup = yeni_parcalar[i:i + GRUP_BOYU]
+        gruplar.append(vektore_cevir([p["metin"] for p in grup]))
+        print(f"  {min(i + GRUP_BOYU, len(yeni_parcalar))}/{len(yeni_parcalar)}")
+    yeni_vektorler = np.vstack(gruplar)  # tüm grupları tek bir tabloda birleştir
+
+    dosyayi_cikar(Path(pdf_yolu).name)  # aynı dosyanın eski hali varsa temizle
+    eski_vektorler, eski_parcalar = kayitli_veriyi_oku()
+
+    if eski_vektorler is None:
+        vektorler, parcalar = yeni_vektorler, yeni_parcalar
+    else:
+        vektorler = np.vstack([eski_vektorler, yeni_vektorler])  # alt alta ekle
+        parcalar = eski_parcalar + yeni_parcalar
+    kaydet(vektorler, parcalar)
+
     print(f"\nKaydedildi. Vektör tablosunun şekli: {vektorler.shape}")
-    print("(satır = parça sayısı, sütun = her vektördeki sayı adedi)")
+    print("(satır = toplam parça sayısı, sütun = her vektördeki sayı adedi)")
 
 
 def kosinus_benzerligi(vektorler: np.ndarray, soru: np.ndarray) -> np.ndarray:

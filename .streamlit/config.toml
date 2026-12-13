@@ -1,0 +1,7 @@
+# Açık tema
+[theme.light]
+primaryColor = "#378ADD"
+
+# Koyu tema
+[theme.dark]
+primaryColor = "#378ADD"

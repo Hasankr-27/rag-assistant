@@ -1,10 +1,12 @@
 """
-ADIM 4: Web arayüzü (Streamlit)
+Web arayüzü (Streamlit)
 
-Adım 1-3'te yazdığımız fonksiyonları kullanarak tarayıcıda çalışan bir sohbet ekranı.
+Arama: hibrit (anlam + kelime, adım 5)
+Kontrol: model kaynakların yeterli olup olmadığına EVET/HAYIR ile karar verir (adım 6)
+Cevap: qwen2.5 kaynaklara dayanarak, kaynak numarası vererek yazar (adım 3)
 
 Çalıştırma:
-  streamlit run app.py
+  python -m streamlit run app.py
 """
 
 from pathlib import Path
@@ -12,42 +14,61 @@ from pathlib import Path
 import ollama
 import streamlit as st
 
-from adim2_arama import VEKTOR_DOSYASI, ara, yukle
+from adim2_arama import VEKTOR_DOSYASI, dosyayi_cikar, kayitli_dosyalar, yukle
 from adim3_cevap import SISTEM_TALIMATI, SOHBET_MODELI, istem_olustur
+from adim5_hibrit import hibrit_ara
+from adim6_kontrol import ilgili_parcalari_sec
+from adim7_genisletme import genisletilmis_ara
 
 st.set_page_config(page_title="Ders Asistanı", page_icon="📚")
+
+AVATARLAR = {"user": "🧑", "assistant": "🤖"}
 
 
 # ---------- Sol panel: PDF yükleme ve ayarlar ----------
 with st.sidebar:
     st.header("Notlar")
-    dosya = st.file_uploader("PDF yükle", type="pdf")
-    if dosya and st.button("Vektöre çevir", type="primary"):
-        yol = Path("pdfler") / dosya.name
-        yol.parent.mkdir(exist_ok=True)
-        yol.write_bytes(dosya.getvalue())
-        with st.spinner("Parçalanıyor ve vektöre çevriliyor..."):
+    dosyalar = st.file_uploader("PDF yükle", type="pdf", accept_multiple_files=True)
+    if dosyalar and st.button(f"Vektöre çevir ({len(dosyalar)} dosya)", type="primary"):
+        ilerleme = st.progress(0.0)
+        for i, dosya in enumerate(dosyalar):
+            ilerleme.progress(i / len(dosyalar), text=f"{dosya.name} işleniyor...")
+            yol = Path("pdfler") / dosya.name
+            yol.parent.mkdir(exist_ok=True)
+            yol.write_bytes(dosya.getvalue())
             yukle(str(yol))
-        st.success(f"{dosya.name} hazır.")
+        ilerleme.progress(1.0, text="Tamamlandı.")
 
-    if VEKTOR_DOSYASI.exists():
-        st.caption("Vektör veritabanı hazır, soru sorabilirsin.")
-    else:
-        st.warning("Önce bir PDF yükleyip vektöre çevir.")
+    st.subheader("Yüklü notlar")
+    yuklu = kayitli_dosyalar()
+    if not yuklu:
+        st.warning("Henüz not yok. Yukarıdan PDF yükleyip vektöre çevir.")
+    for ad, parca_sayisi in yuklu.items():
+        sol, sag = st.columns([5, 1])
+        sol.caption(f"**{ad}** · {parca_sayisi} parça")
+        if sag.button("✕", key=f"sil_{ad}", help="Bu notu veritabanından çıkar"):
+            dosyayi_cikar(ad)
+            st.rerun()
 
     st.divider()
     st.subheader("Ayarlar")
-    esik = st.slider("Benzerlik eşiği", 0.40, 0.70, 0.56, 0.01,
-                     help="Bunun altındaki parçalar alakasız sayılır.")
-    k = st.slider("Kullanılacak parça sayısı", 1, 5, 3)
+    k = st.slider("Aranacak parça sayısı", 1, 8, 5,
+                  help="Arama bu kadar parça getirir; kaynak kontrolü açıksa model bunlardan işe yarayanları seçer.")
+    genislet = st.toggle("Soru genişletme", value=True,
+                         help="Aramadan önce model, soruya ilgili teknik terimleri ekler. Farklı kelimelerle sorulan sorularda doğru sayfaları bulmaya yardım eder.")
+    kontrol = st.toggle("Kaynak kontrolü", value=True,
+                        help="Cevap yazmadan önce model, bulunan parçalardan hangilerinin soruyla ilgili olduğunu seçer.")
 
 
 # ---------- Yardımcı fonksiyon ----------
-def kaynaklari_goster(parcalar: list[dict]) -> None:
+def kaynaklari_goster(parcalar: list[dict], baslik: str = "Kaynaklar") -> None:
     """Cevabın altına açılır bir kaynak listesi koyar."""
-    with st.expander(f"Kaynaklar ({len(parcalar)})"):
+    with st.expander(f"{baslik} ({len(parcalar)})"):
         for i, p in enumerate(parcalar, start=1):
-            st.markdown(f"**[{i}] {p['dosya']}, sayfa {p['sayfa']}** · benzerlik {p['skor']:.2f}")
+            st.markdown(
+                f"**[{i}] {p['dosya']}, sayfa {p['sayfa']}** · "
+                f"anlam {p['skor']:.2f} · kelime {p['bm25']:.1f}"
+            )
             st.caption(p["metin"][:400] + "...")
 
 
@@ -61,27 +82,41 @@ if "mesajlar" not in st.session_state:
     st.session_state.mesajlar = []
 
 for m in st.session_state.mesajlar:
-    with st.chat_message(m["rol"]):
+    with st.chat_message(m["rol"], avatar=AVATARLAR[m["rol"]]):
         st.markdown(m["icerik"])
         if m.get("kaynaklar"):
-            kaynaklari_goster(m["kaynaklar"])
+            kaynaklari_goster(m["kaynaklar"], m.get("kaynak_basligi", "Kaynaklar"))
+        if m.get("elenenler"):
+            kaynaklari_goster(m["elenenler"], "Elenen parçalar")
 
 soru = st.chat_input("Notlarınla ilgili bir soru sor")
 
 if soru:
     st.session_state.mesajlar.append({"rol": "user", "icerik": soru})
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar=AVATARLAR["user"]):
         st.markdown(soru)
 
-    parcalar = []
-    with st.chat_message("assistant"):
+    parcalar, elenenler, kaynak_basligi = [], [], "Kaynaklar"
+    with st.chat_message("assistant", avatar=AVATARLAR["assistant"]):
         if not VEKTOR_DOSYASI.exists():
             cevap = "Önce soldan bir PDF yükleyip vektöre çevirmelisin."
             st.markdown(cevap)
         else:
-            parcalar = [p for p in ara(soru, k=k) if p["skor"] >= esik]
+            if genislet:
+                with st.spinner("Soru genişletiliyor..."):
+                    parcalar, terimler = genisletilmis_ara(soru, k=k)
+                st.caption(f"Aranan terimler: {terimler}")
+            else:
+                parcalar = hibrit_ara(soru, k=k)
+
+            if kontrol:
+                with st.spinner("Kaynaklar kontrol ediliyor..."):
+                    parcalar, elenenler = ilgili_parcalari_sec(soru, parcalar)
+
             if not parcalar:
                 cevap = "Bu soru notlarda geçmiyor."
+                parcalar, elenenler = elenenler, []
+                kaynak_basligi = "Bulunan ama alakasız görülen parçalar"
                 st.markdown(cevap)
             else:
                 akis = ollama.chat(
@@ -95,6 +130,11 @@ if soru:
                 )
                 # Cevabı kelime kelime ekrana akıtır, bitince tam metni döner
                 cevap = st.write_stream(parca["message"]["content"] for parca in akis)
-                kaynaklari_goster(parcalar)
+            kaynaklari_goster(parcalar, kaynak_basligi)
+            if elenenler:
+                kaynaklari_goster(elenenler, "Elenen parçalar")
 
-    st.session_state.mesajlar.append({"rol": "assistant", "icerik": cevap, "kaynaklar": parcalar})
+    st.session_state.mesajlar.append(
+        {"rol": "assistant", "icerik": cevap, "kaynaklar": parcalar,
+         "kaynak_basligi": kaynak_basligi, "elenenler": elenenler}
+    )
