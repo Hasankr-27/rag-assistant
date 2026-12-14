@@ -19,10 +19,16 @@ from adim3_cevap import SISTEM_TALIMATI, SOHBET_MODELI, istem_olustur
 from adim5_hibrit import hibrit_ara
 from adim6_kontrol import ilgili_parcalari_sec
 from adim7_genisletme import genisletilmis_ara
+from adim8_ozet import ozet_cikar, ozet_dosyasi
 
 st.set_page_config(page_title="Ders Asistanı", page_icon="📚")
 
 AVATARLAR = {"user": "🧑", "assistant": "🤖"}
+
+# Streamlit her etkileşimde kodu baştan çalıştırır.
+# Önceki mesajları kaybetmemek için session_state'te saklıyoruz.
+if "mesajlar" not in st.session_state:
+    st.session_state.mesajlar = []
 
 
 # ---------- Sol panel: PDF yükleme ve ayarlar ----------
@@ -37,6 +43,7 @@ with st.sidebar:
             yol.parent.mkdir(exist_ok=True)
             yol.write_bytes(dosya.getvalue())
             yukle(str(yol))
+            ozet_dosyasi(dosya.name).unlink(missing_ok=True)  # PDF değiştiyse eski özet geçersiz
         ilerleme.progress(1.0, text="Tamamlandı.")
 
     st.subheader("Yüklü notlar")
@@ -48,7 +55,30 @@ with st.sidebar:
         sol.caption(f"**{ad}** · {parca_sayisi} parça")
         if sag.button("✕", key=f"sil_{ad}", help="Bu notu veritabanından çıkar"):
             dosyayi_cikar(ad)
+            ozet_dosyasi(ad).unlink(missing_ok=True)
             st.rerun()
+
+    if yuklu:
+        st.subheader("Özet")
+        secilen = st.selectbox("Hangi notun özeti?", list(yuklu), label_visibility="collapsed")
+        hazir = ozet_dosyasi(secilen).exists()
+        if st.button("Özeti göster" if hazir else "Özet çıkar"):
+            pdf_yolu = Path("pdfler") / secilen
+            if not pdf_yolu.exists():
+                st.error(f"{pdf_yolu} bulunamadı. PDF'i tekrar yükle.")
+            else:
+                if hazir:
+                    ozet = ozet_cikar(str(pdf_yolu))
+                else:
+                    cubuk = st.progress(0.0, text="Başlıyor...")
+                    ozet = ozet_cikar(str(pdf_yolu),
+                                      ilerleme=lambda a, t, m: cubuk.progress(a / t, text=m))
+                st.session_state.mesajlar.append(
+                    {"rol": "assistant", "icerik": f"**{secilen} özeti**\n\n{ozet}"}
+                )
+                st.rerun()
+        if not hazir:
+            st.caption("Bütün PDF okunduğu için birkaç dakika sürebilir. Bir kez çıkarılınca kaydedilir.")
 
     st.divider()
     st.subheader("Ayarlar")
@@ -76,10 +106,6 @@ def kaynaklari_goster(parcalar: list[dict], baslik: str = "Kaynaklar") -> None:
 st.title("Ders Asistanı")
 st.caption("Ders notlarına dayanarak cevap verir ve kaynak sayfayı gösterir.")
 
-# Streamlit her etkileşimde kodu baştan çalıştırır.
-# Önceki mesajları kaybetmemek için session_state'te saklıyoruz.
-if "mesajlar" not in st.session_state:
-    st.session_state.mesajlar = []
 
 for m in st.session_state.mesajlar:
     with st.chat_message(m["rol"], avatar=AVATARLAR[m["rol"]]):
