@@ -29,7 +29,11 @@ GRUP_BOYU = 16  # Ollama'ya tek seferde gönderilen parça sayısı
 
 def vektore_cevir(metinler: list[str]) -> np.ndarray:
     """Metin listesini bge-m3 ile vektörlere çevirir. Her metin -> 1024 sayı."""
-    cevap = ollama.embed(model=EMBED_MODEL, input=metinler)
+    cevap = ollama.embed(
+        model=EMBED_MODEL,
+        input=metinler,
+        options={"num_gpu": 0},  # ekran kartını qwen'e bırak, bge-m3 işlemcide çalışsın
+    )
     return np.array(cevap["embeddings"], dtype=np.float32)
 
 

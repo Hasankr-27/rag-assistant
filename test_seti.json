@@ -1,0 +1,29 @@
+[
+  {"soru": "unsafe kod nedir", "tur": "dogrudan", "dosya": "11.hafta", "sayfalar": [2, 3]},
+  {"soru": "#define komutu ne işe yarar", "tur": "dogrudan", "dosya": "11.hafta", "sayfalar": [16]},
+  {"soru": "#undef ne yapar", "tur": "dogrudan", "dosya": "11.hafta", "sayfalar": [17]},
+  {"soru": "StreamReader sınıfı nedir", "tur": "dogrudan", "dosya": "11.hafta", "sayfalar": [70, 71]},
+  {"soru": "Directory sınıfı hangi isim alanında bulunur", "tur": "dogrudan", "dosya": "11.hafta", "sayfalar": [37]},
+  {"soru": "& operatörü ne işe yarar", "tur": "dogrudan", "dosya": "11.hafta", "sayfalar": [5]},
+
+  {"soru": "bellek adresini tutan değişken", "tur": "farkli", "dosya": "11.hafta", "sayfalar": [4, 5, 6, 7]},
+  {"soru": "kodun bazı kısımlarının derlenmemesini nasıl sağlarım", "tur": "farkli", "dosya": "11.hafta", "sayfalar": [15, 18, 19, 20]},
+  {"soru": "metin dosyasına satır satır yazı yazmak için ne kullanılır", "tur": "farkli", "dosya": "11.hafta", "sayfalar": [73, 74, 75]},
+  {"soru": "derleme sırasında programcıya uyarı mesajı göstermek", "tur": "farkli", "dosya": "11.hafta", "sayfalar": [28]},
+  {"soru": "kodu katlanabilir bölümlere ayırmak", "tur": "farkli", "dosya": "11.hafta", "sayfalar": [34]},
+  {"soru": "bir dosyanın uzantısını nasıl değiştiririm", "tur": "farkli", "dosya": "11.hafta", "sayfalar": [58, 59, 60]},
+
+  {"soru": "try catch nedir", "tur": "dogrudan", "dosya": "10.hafta", "sayfalar": [4, 7]},
+  {"soru": "finally bloğu ne işe yarar", "tur": "dogrudan", "dosya": "10.hafta", "sayfalar": [4, 7]},
+  {"soru": "?? operatörü ne işe yarar", "tur": "dogrudan", "dosya": "10.hafta", "sayfalar": [56]},
+  {"soru": "şablon tiplerde kısıtlar nasıl tanımlanır", "tur": "dogrudan", "dosya": "10.hafta", "sayfalar": [46, 48]},
+  {"soru": "program çökmesin diye kullanılan koda ne denir", "tur": "farkli", "dosya": "10.hafta", "sayfalar": [2, 4]},
+  {"soru": "sıfıra bölme hatası olunca program nasıl devam ettirilir", "tur": "farkli", "dosya": "10.hafta", "sayfalar": [10]},
+  {"soru": "değer tipli bir değişkene null atanabilir mi", "tur": "farkli", "dosya": "10.hafta", "sayfalar": [54, 56]},
+  {"soru": "bir şey olduğunda başka metotların haberdar edilmesi", "tur": "farkli", "dosya": "10.hafta", "sayfalar": [33]},
+
+  {"soru": "Python'da liste nasıl sıralanır", "tur": "yok"},
+  {"soru": "SQL'de JOIN nedir", "tur": "yok"},
+  {"soru": "try catch performansı ne kadar etkiler", "tur": "yok"},
+  {"soru": "StreamReader ile dosyayı şifrelemek mümkün mü", "tur": "yok"}
+]
