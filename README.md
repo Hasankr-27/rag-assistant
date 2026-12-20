@@ -126,4 +126,4 @@ Ders notu PDF'lerine soru sorulabilen, cevabın hangi sayfadan geldiğini göste
 
 Sistem; soruyu teknik terimlerle genişletip anlam araması (bge-m3) ve kelime araması (BM25) yapar, sonuçları RRF ile birleştirir, modele hangi parçaların işe yaradığını seçtirir ve sadece onlarla kaynak göstererek cevap yazar. 24 soruluk test setinde genel başarı %67'den %79'a, farklı kelimelerle sorulan sorularda %30'dan %60'a çıkmıştır. Notlarda olmayan soruların tamamında doğru şekilde "yok" demiştir.
 
-Hasan Kara · Fırat Üniversitesi Yazılım Mühendisliği
+
