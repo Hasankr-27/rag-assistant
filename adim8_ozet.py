@@ -25,8 +25,11 @@ from adim2_arama import VERI_KLASORU
 from adim3_cevap import SOHBET_MODELI
 
 OZET_KLASORU = VERI_KLASORU / "ozetler"
-BOLUM_BOYU = 6000      # bir bölümdeki en fazla karakter (birkaç slayt)
-BAGLAM_UZUNLUGU = 8192  # modelin tek seferde okuyabileceği token sayısı (varsayılan daha küçük olabilir)
+BOLUM_BOYU = 3500      # bir bölümdeki en fazla karakter (birkaç slayt)
+# Modelin tek seferde okuyabileceği token sayısı. Soru-cevaptaki ayarla AYNI olmalı:
+# farklı olursa Ollama modeli kapatıp baştan yükler, ayrıca uzun bağlam ekran kartına
+# daha az sığar ve her şey yavaşlar. 3500 karakter ≈ 1200 token; özetle birlikte rahat sığar.
+BAGLAM_UZUNLUGU = 4096
 
 BOLUM_TALIMATI = """Sana bir ders notunun bir bölümü verilecek (sayfa aralığı belirtilmiş).
 Bu bölümde anlatılan konuları 3-6 madde halinde Türkçe özetle.
@@ -53,7 +56,7 @@ Bu bölümü bir öğrencinin sınava çalışırken okuyacağı şekilde detayl
 - Kod örneği varsa kodu tekrar yazma; örneğin neyi gösterdiğini bir cümleyle anlat.
 Sadece metinde olanları yaz, kendi bilgini ekleme. Türkçe yaz."""
 
-GENEL_BAKIS_TALIMATI = """Sana bir ders notunun bölüm bölüm özetleri verilecek.
+GENEL_BAKIS_TALIMATI = """Sana bir ders notunun bölümlerinde işlenen konuların başlıkları verilecek.
 Dersin genel bir tanıtımını yaz: 3-5 cümleyle bu derste hangi ana konuların işlendiğini anlat.
 Başlık kullanma, madde kullanma. Sadece özetlerde olanları yaz. Türkçe yaz."""
 
@@ -130,7 +133,13 @@ def ozet_cikar(pdf_yolu: str, ilerleme: Callable[[int, int, str], None] | None =
         ilerleme(toplam, toplam, "Bölüm özetleri birleştiriliyor")
     if detayli:
         # Bölüm özetlerini kısaltmadan koru, en başa sadece genel bir giriş ekle
-        giris = modele_sor(GENEL_BAKIS_TALIMATI, hepsi)
+        # Genel bakış için bölüm özetlerinin tamamı bağlama sığmayabilir; sadece başlıkları veriyoruz
+        basliklar = "\n".join(
+            f"Sayfa {o['ilk']}-{o['son']}: "
+            + ", ".join(satir.lstrip("# ").strip() for satir in o["ozet"].splitlines() if satir.startswith("#"))
+            for o in bolum_ozetleri
+        )
+        giris = modele_sor(GENEL_BAKIS_TALIMATI, basliklar)
         bolumler_md = "\n\n".join(
             f"## Sayfa {o['ilk']}-{o['son']}\n\n{o['ozet']}" for o in bolum_ozetleri
         )
