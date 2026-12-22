@@ -77,6 +77,31 @@ def ilgili_parcalari_sec(soru: str, parcalar: list[dict], goster: bool = False) 
     return ise_yarayan, elenen
 
 
+def komsulari_ekle(secilenler: list[dict], en_fazla: int = 6) -> list[dict]:
+    """
+    Detaylı cevap için: seçilen her parçanın aynı sayfadaki diğer parçalarını ve
+    bir sonraki sayfayı da ekler. Bir konunun anlatımı çoğu zaman birkaç slayta yayılır;
+    model daha fazla malzemeyle daha kapsamlı anlatabilir.
+    """
+    from adim2_arama import kayitli_veriyi_oku  # sadece burada lazım
+
+    _, tum_parcalar = kayitli_veriyi_oku()
+    sonuc, gorulen = [], set()
+
+    def ekle(p: dict) -> None:
+        if p["id"] not in gorulen and len(sonuc) < en_fazla:
+            gorulen.add(p["id"])
+            sonuc.append(p)
+
+    for s in secilenler:  # önce seçilenlerin kendisi (en önemli olanlar)
+        ekle(s)
+    for s in secilenler:  # sonra komşuları
+        for p in tum_parcalar:
+            if p["dosya"] == s["dosya"] and p["sayfa"] in (s["sayfa"], s["sayfa"] + 1):
+                ekle({**p, "skor": s.get("skor", 0.0), "bm25": s.get("bm25", 0.0)})
+    return sonuc
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         print('Kullanım: python adim6_kontrol.py "sorun"')

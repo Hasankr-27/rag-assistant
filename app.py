@@ -15,11 +15,11 @@ import ollama
 import streamlit as st
 
 from adim2_arama import VEKTOR_DOSYASI, dosyayi_cikar, kayitli_dosyalar, yukle
-from adim3_cevap import SISTEM_TALIMATI, SOHBET_MODELI, istem_olustur
+from adim3_cevap import DETAYLI_TALIMAT, SISTEM_TALIMATI, SOHBET_MODELI, istem_olustur
 from adim5_hibrit import hibrit_ara
-from adim6_kontrol import ilgili_parcalari_sec
+from adim6_kontrol import ilgili_parcalari_sec, komsulari_ekle
 from adim7_genisletme import genisletilmis_ara
-from adim8_ozet import ozet_cikar, ozet_dosyasi
+from adim8_ozet import ozet_cikar, ozet_dosyasi, ozetleri_sil
 
 st.set_page_config(page_title="Ders Asistanı", page_icon="📚")
 
@@ -43,7 +43,7 @@ with st.sidebar:
             yol.parent.mkdir(exist_ok=True)
             yol.write_bytes(dosya.getvalue())
             yukle(str(yol))
-            ozet_dosyasi(dosya.name).unlink(missing_ok=True)  # PDF değiştiyse eski özet geçersiz
+            ozetleri_sil(dosya.name)  # PDF değiştiyse eski özetler geçersiz
         ilerleme.progress(1.0, text="Tamamlandı.")
 
     st.subheader("Yüklü notlar")
@@ -55,26 +55,29 @@ with st.sidebar:
         sol.caption(f"**{ad}** · {parca_sayisi} parça")
         if sag.button("✕", key=f"sil_{ad}", help="Bu notu veritabanından çıkar"):
             dosyayi_cikar(ad)
-            ozet_dosyasi(ad).unlink(missing_ok=True)
+            ozetleri_sil(ad)
             st.rerun()
 
     if yuklu:
         st.subheader("Özet")
         secilen = st.selectbox("Hangi notun özeti?", list(yuklu), label_visibility="collapsed")
-        hazir = ozet_dosyasi(secilen).exists()
+        ozet_turu = st.radio("Özet türü", ["Kısa", "Detaylı"], horizontal=True,
+                             help="Detaylı: kısa bir genel bakış ve altında bölüm bölüm, sayfa aralıklarıyla uzun özet.")
+        detayli_ozet = ozet_turu == "Detaylı"
+        hazir = ozet_dosyasi(secilen, detayli_ozet).exists()
         if st.button("Özeti göster" if hazir else "Özet çıkar"):
             pdf_yolu = Path("pdfler") / secilen
             if not pdf_yolu.exists():
                 st.error(f"{pdf_yolu} bulunamadı. PDF'i tekrar yükle.")
             else:
                 if hazir:
-                    ozet = ozet_cikar(str(pdf_yolu))
+                    ozet = ozet_cikar(str(pdf_yolu), detayli=detayli_ozet)
                 else:
                     cubuk = st.progress(0.0, text="Başlıyor...")
-                    ozet = ozet_cikar(str(pdf_yolu),
+                    ozet = ozet_cikar(str(pdf_yolu), detayli=detayli_ozet,
                                       ilerleme=lambda a, t, m: cubuk.progress(a / t, text=m))
                 st.session_state.mesajlar.append(
-                    {"rol": "assistant", "icerik": f"**{secilen} özeti**\n\n{ozet}"}
+                    {"rol": "assistant", "icerik": f"**{secilen} · {ozet_turu.lower()} özet**\n\n{ozet}"}
                 )
                 st.rerun()
         if not hazir:
@@ -86,6 +89,8 @@ with st.sidebar:
                   help="Arama bu kadar parça getirir; kaynak kontrolü açıksa model bunlardan işe yarayanları seçer.")
     genislet = st.toggle("Soru genişletme", value=True,
                          help="Aramadan önce model, soruya ilgili teknik terimleri ekler. Farklı kelimelerle sorulan sorularda doğru sayfaları bulmaya yardım eder.")
+    cevap_stili = st.radio("Cevap stili", ["Kısa", "Detaylı"], horizontal=True,
+                           help="Detaylı: konu adım adım anlatılır, kod örnekleri açıklanır; seçilen sayfaların devamı da modele verilir.")
     kontrol = st.toggle("Kaynak kontrolü", value=True,
                         help="Cevap yazmadan önce model, bulunan parçalardan hangilerinin soruyla ilgili olduğunu seçer.")
 
@@ -145,10 +150,13 @@ if soru:
                 kaynak_basligi = "Bulunan ama alakasız görülen parçalar"
                 st.markdown(cevap)
             else:
+                detayli = cevap_stili == "Detaylı"
+                if detayli:
+                    parcalar = komsulari_ekle(parcalar)  # konunun devam eden slaytlarını da ver
                 akis = ollama.chat(
                     model=SOHBET_MODELI,
                     messages=[
-                        {"role": "system", "content": SISTEM_TALIMATI},
+                        {"role": "system", "content": DETAYLI_TALIMAT if detayli else SISTEM_TALIMATI},
                         {"role": "user", "content": istem_olustur(soru, parcalar)},
                     ],
                     stream=True,

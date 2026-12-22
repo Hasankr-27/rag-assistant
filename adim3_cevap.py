@@ -19,7 +19,6 @@ from adim2_arama import ara
 
 SOHBET_MODELI = "qwen2.5:7b"
 PARCA_SAYISI = 3
-BENZERLIK_ESIGI = 0.56   # bunun altındaki parçalar alakasız sayılır
 
 SISTEM_TALIMATI = """Sen bir ders asistanısın. Sadece sana verilen KAYNAKLAR'a dayanarak Türkçe cevap ver.
 Kurallar:
@@ -27,6 +26,18 @@ Kurallar:
 - Kullandığın her bilginin sonuna kaynak numarasını köşeli parantezle yaz, örneğin [1] veya [2].
 - Kaynaklarda cevap yoksa, uydurma; "Bu soru notlarda geçmiyor." de.
 - Kısa ve net cevap ver."""
+
+# Arayüzde "Detaylı" cevap stili seçildiğinde kullanılır
+DETAYLI_TALIMAT = """Sen bir ders asistanısın. Sadece sana verilen KAYNAKLAR'a dayanarak Türkçe cevap ver.
+Konuyu bir öğrenciye anlatır gibi detaylı açıkla:
+- Önce kavramın ne olduğunu ve ne işe yaradığını anlat.
+- Sonra nasıl kullanıldığını adım adım açıkla.
+- Kaynaklarda kod örneği varsa kısa bir kısmını göster ve her satırın ne yaptığını açıkla.
+- Kaynaklarda dikkat edilmesi gereken kurallar veya sık yapılan hatalar varsa ayrıca belirt.
+Kurallar:
+- Kaynaklardan bazıları soruyla ilgisiz olabilir; onları görmezden gel.
+- Kullandığın her bilginin sonuna kaynak numarasını köşeli parantezle yaz, örneğin [1] veya [2].
+- Kaynaklarda olmayan bilgiyi ekleme. Kaynaklar yetmiyorsa bunu açıkça söyle."""
 
 
 def istem_olustur(soru: str, parcalar: list[dict]) -> str:
@@ -39,11 +50,6 @@ def istem_olustur(soru: str, parcalar: list[dict]) -> str:
 
 
 def cevapla(soru: str) -> None:
-    parcalar = [p for p in ara(soru, k=PARCA_SAYISI) if p["skor"] >= BENZERLIK_ESIGI]
-
-    if not parcalar:
-        print("\nCEVAP:\nBu soru notlarda geçmiyor.")
-        return
     parcalar = ara(soru, k=PARCA_SAYISI)
 
     akis = ollama.chat(
